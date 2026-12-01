@@ -87,6 +87,13 @@ internal sealed class OpenDeviceSelectorCommand : IPluginCommand
         Icon = SpotifyIcons.Devices,
         ButtonLayout = SpotifyIcons.IconWithCaption(SpotifyIcons.Devices, "Devices"),
         Description = "Pick a Spotify Connect device",
+        ParameterTemplate = "({Close})",
+        Parameters =
+        [
+            // 1 closes the folder once playback moved to the picked device, back to where it was
+            // opened from; 0 keeps it open. Missing in older bindings, which keep it open.
+            new CommandParameter("Close", typeof(int)) { DefaultValue = "0" }
+        ],
         HiddenFromMenu = true
     };
 
@@ -94,7 +101,8 @@ internal sealed class OpenDeviceSelectorCommand : IPluginCommand
 
     public Task Execute(CommandContext ctx)
     {
-        var folder = new DeviceSelectorFolderProvider(_client, _player, ctx.Host.Logger);
+        bool close = CommandArgs.Int(ctx, 0, 0) != 0;
+        var folder = new DeviceSelectorFolderProvider(_client, _player, ctx.Host.Logger, close ? ctx.Host : null);
         ctx.Host.OpenFolder(folder);
         return Task.CompletedTask;
     }

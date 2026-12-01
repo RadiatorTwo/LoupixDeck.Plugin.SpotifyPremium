@@ -40,7 +40,12 @@ it is, without the Like/Liked caption. That suits small surfaces such as a
 side-strip segment. The default, 1, keeps the caption.
 
 Devices: `SpotifyPremium.OpenDeviceSelector` — touch-screen folder listing
-the available Spotify Connect devices for transfer.
+the available Spotify Connect devices for transfer. With
+`SpotifyPremium.OpenDeviceSelector(1)` the folder closes once playback has
+moved to the picked device. This needs LoupixDeck 1.71.0 or later: older
+versions cannot close a plugin folder, so they leave the device list open, or,
+when it was opened from inside a custom folder, close that folder instead.
+The default, 0, keeps it open.
 
 Auth: `SpotifyPremium.Login` — triggers the OAuth flow.
 
