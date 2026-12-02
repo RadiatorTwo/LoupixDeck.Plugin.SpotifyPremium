@@ -14,7 +14,7 @@ Playback: `SpotifyPremium.TogglePlayback`, `SpotifyPremium.NextTrack`,
 `SpotifyPremium.SeekForward`, `SpotifyPremium.SeekBackward`,
 `SpotifyPremium.SeekAdjustment`, `SpotifyPremium.AlbumArt`.
 
-`SpotifyPremium.AlbumArt(Opacity,Spin,Press)` shows the current track's cover
+`SpotifyPremium.AlbumArt(Opacity,Spin,Press,IdleImage)` shows the current track's cover
 on a touch button or a wheel layer; pressing it toggles play/pause, unless
 `Press` is 0 (default 1): then the cover is display only, and the button's
 other actions run on their own. `Opacity`
@@ -23,7 +23,12 @@ of seconds per full turn (default 0, still): the cover turns while the track
 plays and holds still while paused or while you scrub. On a square touch
 button the corners show as it turns, so spinning suits the round CT wheel.
 Covers are downloaded from Spotify's image servers once per track and do not
-count against the Web API quota.
+count against the Web API quota. `IdleImage` is a picture file (PNG or JPEG)
+drawn centred at 60% of the key while nothing is playing, for example
+`SpotifyPremium.AlbumArt(100,0,1,~/Pictures/spotify.png)`; a leading `~/`
+means your home folder; use that or an absolute path. `Opacity` dims it like
+the cover. Empty (the default) leaves the key blank then. A path typed into the
+command text cannot contain a comma or a closing parenthesis.
 
 Volume: `SpotifyPremium.Mute`, `SpotifyPremium.Unmute`,
 `SpotifyPremium.ToggleMute`, `SpotifyPremium.DirectVolume`,

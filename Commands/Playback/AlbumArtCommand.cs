@@ -32,7 +32,7 @@ internal sealed class AlbumArtCommand : SpotifyCommandBase, IDisplayImageCommand
         Icon = SpotifyIcons.Album,
         ButtonLayout = SpotifyIcons.DrawnByCommand,
         Description = "Show the current track's cover, optionally turning while it plays; press to play or pause unless Press is 0",
-        ParameterTemplate = "({Opacity},{Spin},{Press})",
+        ParameterTemplate = "({Opacity},{Spin},{Press},{IdleImage})",
         Parameters =
         [
             new CommandParameter("Opacity", typeof(int)) { DefaultValue = "100" },
@@ -40,7 +40,10 @@ internal sealed class AlbumArtCommand : SpotifyCommandBase, IDisplayImageCommand
             new CommandParameter("Spin", typeof(int)) { DefaultValue = "0" },
             // 1 plays or pauses on press; 0 makes the cover display only, so the key's own
             // sequence can do something else. Missing in older bindings, which keep playing/pausing.
-            new CommandParameter("Press", typeof(int)) { DefaultValue = "1" }
+            new CommandParameter("Press", typeof(int)) { DefaultValue = "1" },
+            // A picture file (PNG/JPEG) shown, centred, while nothing is playing; empty keeps the
+            // key blank then. Missing in older bindings.
+            new CommandParameter("IdleImage", typeof(string)) { DefaultValue = "" }
         ],
         HiddenFromMenu = true
     };
@@ -53,8 +56,20 @@ internal sealed class AlbumArtCommand : SpotifyCommandBase, IDisplayImageCommand
     public bool RenderImage(CommandContext ctx, IRenderCanvas canvas)
     {
         var state = ShownState(PlayerStateCache.TrackPollInterval);
-        // Nothing playing: an empty frame, so a stale cover does not stay up.
-        if (string.IsNullOrEmpty(state.AlbumImageUrl)) return true;
+        // Nothing playing: an empty frame, so a stale cover does not stay up, or the idle picture.
+        if (string.IsNullOrEmpty(state.AlbumImageUrl))
+        {
+            if (IdleImage(ctx) is { } idle)
+            {
+                // Dimmed like the cover, so text drawn over the key stays readable either way.
+                var idleOpacity = Math.Clamp(CommandArgs.Int(ctx, 0, DefaultOpacity), 0, 100);
+                int size = (int)Math.Round(Math.Min(canvas.Width, canvas.Height) * 0.6);
+                canvas.DrawImage(idle, (canvas.Width - size) / 2, (canvas.Height - size) / 2, size, size,
+                    (byte)Math.Round(idleOpacity * 2.55), PluginColor.White);
+            }
+
+            return true;
+        }
 
         // A new cover still loading: keep the previous one until it arrives.
         if (_art.Get(state.AlbumImageUrl) is not { } bytes) return false;
@@ -71,6 +86,79 @@ internal sealed class AlbumArtCommand : SpotifyCommandBase, IDisplayImageCommand
         canvas.DrawImage(bytes, 0, 0, canvas.Width, canvas.Height, (byte)Math.Round(opacity * 2.55), PluginColor.White);
         canvas.PopTransform();
         return true;
+    }
+
+    // How long a read idle picture, or a missing one, is trusted before the file is looked at again.
+    private static readonly TimeSpan IdleRecheck = TimeSpan.FromSeconds(5);
+
+    private sealed class IdleEntry
+    {
+        public byte[]? Bytes;
+        public DateTime WrittenUtc;
+        public long Length;
+        public DateTime CheckedUtc;
+        public bool MissingLogged;
+    }
+
+    // Per path, so keys with different pictures keep a stable array each (the host caches decoded
+    // pictures by array). Guarded by itself.
+    private readonly Dictionary<string, IdleEntry> _idle = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The idle picture's bytes; null when none is set or it cannot be read. A file added or replaced
+    /// later shows up within <see cref="IdleRecheck"/>.
+    /// </summary>
+    private byte[]? IdleImage(CommandContext ctx)
+    {
+        string? path = ctx.Parameters is { Length: > 3 } p && !string.IsNullOrWhiteSpace(p[3]) ? p[3].Trim() : null;
+        if (path is null) return null;
+
+        // A leading ~ means the home folder, so a binding can be shared between machines.
+        if (path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith("~\\", StringComparison.Ordinal))
+            path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[2..]);
+
+        lock (_idle)
+        {
+            var now = DateTime.UtcNow;
+            if (!_idle.TryGetValue(path, out var entry))
+                _idle[path] = entry = new IdleEntry();
+            else if (now - entry.CheckedUtc < IdleRecheck)
+                return entry.Bytes;
+
+            entry.CheckedUtc = now;
+            try
+            {
+                var file = new FileInfo(path);
+                if (!file.Exists)
+                {
+                    entry.Bytes = null;
+                }
+                else if (entry.Bytes is null || file.LastWriteTimeUtc != entry.WrittenUtc || file.Length != entry.Length)
+                {
+                    entry.Bytes = File.ReadAllBytes(path);
+                    entry.WrittenUtc = file.LastWriteTimeUtc;
+                    entry.Length = file.Length;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Being rewritten or locked: keep a picture already read, and read the file again at the next check.
+                entry.WrittenUtc = default;
+            }
+
+            // Once each time the picture goes missing, not on every check.
+            if (entry.Bytes is not null)
+            {
+                entry.MissingLogged = false;
+            }
+            else if (!entry.MissingLogged)
+            {
+                entry.MissingLogged = true;
+                Logger.Warn($"AlbumArt: idle image '{path}' not found or not readable.");
+            }
+
+            return entry.Bytes;
+        }
     }
 
     // Spin angle, advanced by the time that passed between frames while the cover may turn.
