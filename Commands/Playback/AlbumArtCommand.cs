@@ -1,4 +1,3 @@
-using System.Globalization;
 using LoupixDeck.Plugin.SpotifyPremium.Commands.Common;
 using LoupixDeck.Plugin.SpotifyPremium.Spotify;
 using LoupixDeck.PluginSdk;
@@ -32,13 +31,16 @@ internal sealed class AlbumArtCommand : SpotifyCommandBase, IDisplayImageCommand
         Group = "Spotify Premium",
         Icon = SpotifyIcons.Album,
         ButtonLayout = SpotifyIcons.DrawnByCommand,
-        Description = "Show the current track's cover, optionally turning while it plays; press to play or pause",
-        ParameterTemplate = "({Opacity},{Spin})",
+        Description = "Show the current track's cover, optionally turning while it plays; press to play or pause unless Press is 0",
+        ParameterTemplate = "({Opacity},{Spin},{Press})",
         Parameters =
         [
             new CommandParameter("Opacity", typeof(int)) { DefaultValue = "100" },
             // Seconds per full turn; 0 keeps the cover still.
-            new CommandParameter("Spin", typeof(int)) { DefaultValue = "0" }
+            new CommandParameter("Spin", typeof(int)) { DefaultValue = "0" },
+            // 1 plays or pauses on press; 0 makes the cover display only, so the key's own
+            // sequence can do something else. Missing in older bindings, which keep playing/pausing.
+            new CommandParameter("Press", typeof(int)) { DefaultValue = "1" }
         ],
         HiddenFromMenu = true
     };
@@ -57,8 +59,8 @@ internal sealed class AlbumArtCommand : SpotifyCommandBase, IDisplayImageCommand
         // A new cover still loading: keep the previous one until it arrives.
         if (_art.Get(state.AlbumImageUrl) is not { } bytes) return false;
 
-        var opacity = Math.Clamp(IntParameter(ctx, 0, DefaultOpacity), 0, 100);
-        var angle = Advance(IntParameter(ctx, 1, 0), state.IsPlaying);
+        var opacity = Math.Clamp(CommandArgs.Int(ctx, 0, DefaultOpacity), 0, 100);
+        var angle = Advance(CommandArgs.Int(ctx, 1, 0), state.IsPlaying);
 
         // Turned about the centre. On the round wheel the corners stay off the glass; on a
         // square key they show, which is why spinning is off unless asked for.
@@ -96,11 +98,9 @@ internal sealed class AlbumArtCommand : SpotifyCommandBase, IDisplayImageCommand
         }
     }
 
-    private static int IntParameter(CommandContext ctx, int index, int fallback) =>
-        ctx.Parameters is { } p && p.Length > index &&
-        int.TryParse(p[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
-            ? value
-            : fallback;
+    /// <summary>With Press 0 the cover is display only: nothing is sent to Spotify, not even a state refresh.</summary>
+    public override Task Execute(CommandContext ctx)
+        => CommandArgs.Int(ctx, 2, 1) == 0 ? Task.CompletedTask : base.Execute(ctx);
 
     protected override Task Run(SpotifyAPI.Web.SpotifyClient s, CommandContext ctx)
         => TogglePlaybackAsync(s, DeviceId(ctx, Player.State));

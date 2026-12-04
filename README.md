@@ -14,8 +14,10 @@ Playback: `SpotifyPremium.TogglePlayback`, `SpotifyPremium.NextTrack`,
 `SpotifyPremium.SeekForward`, `SpotifyPremium.SeekBackward`,
 `SpotifyPremium.SeekAdjustment`, `SpotifyPremium.AlbumArt`.
 
-`SpotifyPremium.AlbumArt(Opacity,Spin)` shows the current track's cover on a
-touch button or a wheel layer; pressing it toggles play/pause. `Opacity`
+`SpotifyPremium.AlbumArt(Opacity,Spin,Press)` shows the current track's cover
+on a touch button or a wheel layer; pressing it toggles play/pause, unless
+`Press` is 0 (default 1): then the cover is display only, and the button's
+other actions run on their own. `Opacity`
 (0–100, default 100) dims it, for example behind text. `Spin` is the number
 of seconds per full turn (default 0, still): the cover turns while the track
 plays and holds still while paused or while you scrub. On a square touch
