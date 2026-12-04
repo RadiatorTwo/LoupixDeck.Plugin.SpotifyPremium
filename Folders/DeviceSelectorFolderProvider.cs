@@ -15,14 +15,22 @@ public sealed class DeviceSelectorFolderProvider : FolderProviderBase
     private readonly SpotifyClientProvider _clientProvider;
     private readonly PlayerStateCache _playerState;
     private readonly IPluginLogger _logger;
+    private readonly IPluginHost? _closeVia;
+
+    // Shown on the device: a transfer that ends after the user left must not close another folder.
+    private volatile bool _open;
     private List<DeviceEntry> _devices = new();
     private string _activeDeviceId = string.Empty;
 
-    public DeviceSelectorFolderProvider(SpotifyClientProvider clientProvider, PlayerStateCache playerState, IPluginLogger logger)
+    /// <param name="closeVia">When set, the folder closes through this host after playback moved to
+    /// the picked device, returning to the page it was opened from; null keeps it open.</param>
+    public DeviceSelectorFolderProvider(SpotifyClientProvider clientProvider, PlayerStateCache playerState, IPluginLogger logger,
+        IPluginHost? closeVia = null)
     {
         _clientProvider = clientProvider;
         _playerState = playerState;
         _logger = logger;
+        _closeVia = closeVia;
     }
 
     public override string Title => "Spotify Devices";
@@ -61,12 +69,14 @@ public sealed class DeviceSelectorFolderProvider : FolderProviderBase
 
     public override void OnEnter()
     {
+        _open = true;
         _playerState.Changed += OnPlayerStateChanged;
         _ = LoadDevicesAsync();
     }
 
     public override void OnExit()
     {
+        _open = false;
         _playerState.Changed -= OnPlayerStateChanged;
     }
 
@@ -109,6 +119,7 @@ public sealed class DeviceSelectorFolderProvider : FolderProviderBase
             if (spotify == null) return;
             await spotify.Player.TransferPlayback(new PlayerTransferPlaybackRequest(new[] { deviceId }));
             await _playerState.RefreshNowAsync();
+            if (_open) _closeVia?.ExecuteCommand("System.FolderBack");
         }
         catch (APITooManyRequestsException ex)
         {

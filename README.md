@@ -14,14 +14,21 @@ Playback: `SpotifyPremium.TogglePlayback`, `SpotifyPremium.NextTrack`,
 `SpotifyPremium.SeekForward`, `SpotifyPremium.SeekBackward`,
 `SpotifyPremium.SeekAdjustment`, `SpotifyPremium.AlbumArt`.
 
-`SpotifyPremium.AlbumArt(Opacity,Spin)` shows the current track's cover on a
-touch button or a wheel layer; pressing it toggles play/pause. `Opacity`
+`SpotifyPremium.AlbumArt(Opacity,Spin,Press,IdleImage)` shows the current track's cover
+on a touch button or a wheel layer; pressing it toggles play/pause, unless
+`Press` is 0 (default 1): then the cover is display only, and the button's
+other actions run on their own. `Opacity`
 (0–100, default 100) dims it, for example behind text. `Spin` is the number
 of seconds per full turn (default 0, still): the cover turns while the track
 plays and holds still while paused or while you scrub. On a square touch
 button the corners show as it turns, so spinning suits the round CT wheel.
 Covers are downloaded from Spotify's image servers once per track and do not
-count against the Web API quota.
+count against the Web API quota. `IdleImage` is a picture file (PNG or JPEG)
+drawn centred at 60% of the key while nothing is playing, for example
+`SpotifyPremium.AlbumArt(100,0,1,~/Pictures/spotify.png)`; a leading `~/`
+means your home folder; use that or an absolute path. `Opacity` dims it like
+the cover. Empty (the default) leaves the key blank then. A path typed into the
+command text cannot contain a comma or a closing parenthesis.
 
 Volume: `SpotifyPremium.Mute`, `SpotifyPremium.Unmute`,
 `SpotifyPremium.ToggleMute`, `SpotifyPremium.DirectVolume`,
@@ -32,8 +39,18 @@ Library / playlists: `SpotifyPremium.ToggleLike`,
 `SpotifyPremium.SaveToPlaylist`, `SpotifyPremium.StartPlaylist` (one menu
 entry per playlist of the logged-in user).
 
+`SpotifyPremium.ToggleLike(Caption)`: with `Caption` 0 the heart is drawn
+alone, in Spotify green, outlined when the track is not liked and filled when
+it is, without the Like/Liked caption. That suits small surfaces such as a
+side-strip segment. The default, 1, keeps the caption.
+
 Devices: `SpotifyPremium.OpenDeviceSelector` — touch-screen folder listing
-the available Spotify Connect devices for transfer.
+the available Spotify Connect devices for transfer. With
+`SpotifyPremium.OpenDeviceSelector(1)` the folder closes once playback has
+moved to the picked device. This needs LoupixDeck 1.71.0 or later: older
+versions cannot close a plugin folder, so they leave the device list open, or,
+when it was opened from inside a custom folder, close that folder instead.
+The default, 0, keeps it open.
 
 Auth: `SpotifyPremium.Login` — triggers the OAuth flow.
 
