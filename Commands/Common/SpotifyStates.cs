@@ -84,6 +84,17 @@ internal static class SpotifyStates
         }
     }
 
+    /// <summary>
+    /// Draws <paramref name="symbol"/> (an MDI name) alone and centred, at the size it has with a
+    /// caption, without the caption.
+    /// </summary>
+    public static bool DrawIcon(IRenderCanvas canvas, string symbol, PluginColor color)
+    {
+        int iconSize = (int)Math.Round(Math.Min(canvas.Width, canvas.Height) * SpotifyIcons.IconScale);
+        canvas.DrawSymbol(symbol, (canvas.Width - iconSize) / 2, (canvas.Height - iconSize) / 2, iconSize, iconSize, color);
+        return true;
+    }
+
     /// <summary>Draws <paramref name="symbol"/> (an MDI name) with <paramref name="caption"/> below it.</summary>
     public static bool Draw(IRenderCanvas canvas, string symbol, string caption, PluginColor color)
     {

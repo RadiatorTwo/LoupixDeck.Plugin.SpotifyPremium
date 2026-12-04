@@ -32,6 +32,11 @@ Library / playlists: `SpotifyPremium.ToggleLike`,
 `SpotifyPremium.SaveToPlaylist`, `SpotifyPremium.StartPlaylist` (one menu
 entry per playlist of the logged-in user).
 
+`SpotifyPremium.ToggleLike(Caption)`: with `Caption` 0 the heart is drawn
+alone, in Spotify green, outlined when the track is not liked and filled when
+it is, without the Like/Liked caption. That suits small surfaces such as a
+side-strip segment. The default, 1, keeps the caption.
+
 Devices: `SpotifyPremium.OpenDeviceSelector` — touch-screen folder listing
 the available Spotify Connect devices for transfer.
 

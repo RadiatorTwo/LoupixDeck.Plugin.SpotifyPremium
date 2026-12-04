@@ -19,6 +19,13 @@ internal sealed class ToggleLikeCommand : SpotifyCommandBase, IDisplayImageComma
         Icon = SpotifyIcons.Like,
         ButtonLayout = SpotifyIcons.DrawnByCommand,
         Description = "Like or unlike the current track",
+        ParameterTemplate = "({Caption})",
+        Parameters =
+        [
+            // 1 draws "Like" / "Liked" under the heart; 0 draws the heart alone in green (outline or
+            // filled), for a small surface such as a side-strip segment. Missing in older bindings, which keep the caption.
+            new CommandParameter("Caption", typeof(int)) { DefaultValue = "1" }
+        ],
         States = SpotifyStates.Like,
         HiddenFromMenu = true
     };
@@ -28,10 +35,18 @@ internal sealed class ToggleLikeCommand : SpotifyCommandBase, IDisplayImageComma
 
     public static string StateOf(PlayerSnapshot state) => state.IsLiked ? SpotifyStates.Liked : SpotifyStates.NotLiked;
 
-    public bool RenderImage(CommandContext ctx, IRenderCanvas canvas) =>
-        SpotifyStates.Resolve(ctx, Name, StateOf(ShownState(PlayerStateCache.TrackPollInterval))) == SpotifyStates.Liked
-            ? SpotifyStates.Draw(canvas, SpotifyIcons.HeartSymbol, PluginText.Tr(ctx.Host, "Liked"), SpotifyStates.Green)
-            : SpotifyStates.Draw(canvas, SpotifyIcons.HeartOutlineSymbol, PluginText.Tr(ctx.Host, "Like"), SpotifyStates.Normal);
+    public bool RenderImage(CommandContext ctx, IRenderCanvas canvas)
+    {
+        bool liked = SpotifyStates.Resolve(ctx, Name, StateOf(ShownState(PlayerStateCache.TrackPollInterval))) == SpotifyStates.Liked;
+        string symbol = liked ? SpotifyIcons.HeartSymbol : SpotifyIcons.HeartOutlineSymbol;
+        bool caption = CommandArgs.Int(ctx, 0, 1) != 0;
+
+        // Without a caption the outline or filled heart alone tells the state, so both are green.
+        PluginColor color = liked || !caption ? SpotifyStates.Green : SpotifyStates.Normal;
+        return caption
+            ? SpotifyStates.Draw(canvas, symbol, PluginText.Tr(ctx.Host, liked ? "Liked" : "Like"), color)
+            : SpotifyStates.DrawIcon(canvas, symbol, color);
+    }
 
     protected override async Task Run(SpotifyAPI.Web.SpotifyClient spotify, CommandContext ctx)
     {
